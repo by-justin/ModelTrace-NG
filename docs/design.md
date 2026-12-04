@@ -47,6 +47,7 @@ job, and nothing in production needs a write path besides submissions. The Codex
 |---|---|---|
 | Dependencies | One Nix flake (`flake.nix`, `flake.lock`) | Every tool — Go, TinyGo, binaryen, flatc, Node + pnpm, Python + uv + ruff, pre-commit, golangci-lint, PostgreSQL — pinned once and identical locally and in CI. |
 | Tasks | `mt` command defined in the flake | Replaces the Makefile; works from anywhere in the repository (`mt import`, `bank`, `test`, `site`, `dev`, `api`, `check`). |
+| Nix packages | Flake `packages` `api`, `wasm`, `site` and `checks.golden` (`nix/packages.nix`) | Lets a NixOS host import the flake and deploy without its own build recipe. Dependency hashes live in `nix/hashes.json`; the `Nix hashes` workflow recomputes and commits them when `go.sum` or `pnpm-lock.yaml` changes (locally: `nix/update-hashes.sh`). |
 | Python | uv (`pyproject.toml`, `uv.lock`) and ruff | Fast, locked environments; one linter and formatter. |
 | Web | pnpm | Strict, content-addressed installs; lockfile in `web/pnpm-lock.yaml`. |
 | Quality gate | pre-commit, installed by `nix develop` | ruff, goimports, `go mod tidy`, `go vet`, golangci-lint, tsc and file hygiene on every commit; the same hooks run in CI (`mt check`). Hooks use the dev shell's tools, so their versions follow `flake.lock`. |

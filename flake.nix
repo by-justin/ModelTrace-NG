@@ -1,5 +1,5 @@
 {
-  description = "ModelTrace NG: development environment and project commands";
+  description = "ModelTrace NG: packages, development environment and project commands";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -11,6 +11,11 @@
       let
         pkgs = import nixpkgs { inherit system; };
         python = pkgs.python312;
+
+        # api, wasm, site and the golden check (nix/packages.nix, hashes in nix/hashes.json)
+        built = pkgs.callPackage ./nix/packages.nix {
+          version = "0-unstable-${builtins.substring 0 8 (self.lastModifiedDate or "19700101")}";
+        };
 
         tools = with pkgs; [
           # Go: API and scorer core
@@ -86,6 +91,11 @@
             echo "ModelTrace NG dev shell — run 'mt' for project commands"
           '';
         };
-        packages.mt = mt;
+        packages = {
+          inherit mt;
+          inherit (built) api wasm site;
+          default = built.site;
+        };
+        checks.golden = built.golden;
       });
 }

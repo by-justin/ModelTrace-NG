@@ -1,0 +1,52 @@
+name: Nix hashes
+
+# Keeps nix/hashes.json in step with go.mod/go.sum and web/pnpm-lock.yaml so the
+# flake's packages (api, wasm, site) always build: recomputes the hashes, builds
+# the packages and the golden check, and commits changed hashes to the same
+# branch. Pushes made with GITHUB_TOKEN start no further workflow runs.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - core/go.mod
+      - core/go.sum
+      - backend/go.mod
+      - backend/go.sum
+      - web/package.json
+      - web/pnpm-lock.yaml
+      - flake.nix
+      - flake.lock
+      - nix/**
+      - .github/workflows/nix-hashes.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nix-hashes-${{ github.ref }}
+
+jobs:
+  hashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Recompute the dependency hashes
+        run: nix/update-hashes.sh
+      - name: Build the packages and run the golden check
+        run: nix build --print-build-logs .#api .#site .#checks.x86_64-linux.golden
+      - name: Commit changed hashes
+        run: |
+          if git diff --quiet nix/hashes.json; then
+            echo "Hashes are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Nix dependency hashes" nix/hashes.json
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
